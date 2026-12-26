@@ -384,12 +384,20 @@ class MemoryStore:
 
     def _iter_entries(self) -> Iterator[tuple[range, dict[str, Any]]]:
         with suppress(FileNotFoundError):
-            with open(self.history_file, "r", encoding="utf-8") as f:
+            with open(self.history_file, "rb") as f:
                 line_number = 1
-                for line in f:
-                    lines = range(line_number, line_number + len(line.splitlines()))
+                for raw_line in f:
+                    try:
+                        decoded = raw_line.decode("utf-8")
+                    except UnicodeDecodeError:
+                        # Treat undecodable lines like any other malformed row.
+                        line_number += 1
+                        continue
+                    lines = range(
+                        line_number, line_number + (len(decoded.splitlines()) or 1)
+                    )
                     line_number = lines.stop
-                    line = line.strip()
+                    line = decoded.strip()
                     if line:
                         try:
                             parsed: object = json.loads(line)
